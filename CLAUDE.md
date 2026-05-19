@@ -9,6 +9,10 @@ validation, merge auditing, and stacked PR management. These skills codify
 hard-won operational knowledge from real large-scale rebases into reusable,
 agent-assisted workflows.
 
+**Design context lives in `VISION.md`** -- it documents the silent-failure
+modes that motivated each validation layer. Read it before adding a new skill
+or extending the validator; the layered defense isn't arbitrary.
+
 ## Plugin Layout
 
 ```
@@ -43,6 +47,13 @@ skill-check.config.json                  # thedaviddias/skill-check config (rule
   two skills compose: stack-cascade *executes*, rebase-validate *verifies*.
   User-invocable as `/stack-cascade`.
 
+The execute/verify pairing is the conceptual spine: never collapse a step
+from one skill into the other. `references/silent-behaviors.md` files hold
+git silent-behavior knowledge that's true regardless of which skill runs
+(tool thresholds, rerere learn-vs-replay, `--empty=drop` vs
+`--reapply-cherry-picks`). Edit those when adding new gotchas; keep main
+SKILL.md prose focused on the workflow.
+
 ## Development
 
 ```bash
@@ -52,6 +63,14 @@ npm run check:md            # markdown lint (remark)
 npm run check:spec          # agentskills.io spec compliance (skill-check)
 npm run check:portability   # vp-git-specific: skills.sh portability (warn-only)
 ```
+
+**Fast path when editing a single SKILL.md:** `check:plugin` is the
+fast structural pass (pure Node, no network); `check:spec` adds spec
+compliance and quality score. `check:spec` cold-starts via `npx --yes`
+so the first run is slower. Skip `check:md` and `check:portability`
+unless you've touched prose formatting or path references. If you add
+an `mcp__*__*` token in skill prose, `check:plugin` will flag a missing
+`allowed-tools` entry -- declared-vs-prose audit, not a false positive.
 
 ### What the Checks Cover
 
@@ -76,9 +95,11 @@ structure, link health, and quality scoring (0-100). Configuration in
 `skill-check.config.json` suppresses two rules that conflict with
 Claude Code conventions (`frontmatter.allowed_tools_format` —
 Claude Code uses array; `frontmatter.unknown_fields` — Claude Code
-defines `user-invocable`, `paths`, `effort`, `skills`). **Pilot status**
-— this is an experiment for vp-git, not a recommendation. Reassess
-after a release cycle.
+defines `user-invocable`, `paths`, `effort`, `skills`). **The
+suppression file is load-bearing**: removing or editing it produces
+false failures on every SKILL.md. **Pilot status** — this is an
+experiment for vp-git, not a recommendation. Reassess after a release
+cycle.
 
 **Portability -- `check-portability.mjs`** (warn-only, vp-git specific):
 flags `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_SKILL_DIR}` references and
@@ -103,3 +124,39 @@ for their silent exclusion thresholds.
   Project-specific commands are marked as examples.
 - **Agent-assisted** -- skills document delegation patterns for parallel
   verification via Claude Code's Agent tool.
+
+## What's Intentionally Absent
+
+No agents, no hooks, no slash commands beyond the user-invocable skills --
+by scope decision, not oversight. vp-git is a focused git-safety-skill
+plugin; runtime orchestration belongs to sibling plugins (`vp-beads`,
+`vp-knowledge`). VISION.md sketches future agents (`rebase-verifier`,
+`merge-auditor`) and a PostToolUse auto-validate hook, but those are
+deliberately deferred until the skills alone stop carrying the value.
+
+## Cross-Plugin Coordination
+
+`SYNERGY-vp-beads.md` and `SYNERGY-vp-knowledge.md` track shared patterns
+and drift against sibling plugins. The validator in `validate-plugin.mjs`
+is a convergence point across all three plugins -- it currently lags
+vp-beads by ~105 lines (the largest drift in the family). Before
+refactoring the validator, check the SYNERGY files: changes here are
+extraction candidates for a proposed `@voxpelli/claude-plugin-tools`
+bundle, and divergence widens cheaply. `.claude/synergy-registry.json`
+indexes the sibling pointers for tool consumption.
+
+## Basic Memory Pointers
+
+For deeper context on the WHY behind the layers, BM has dedicated notes:
+
+- `engineering/testing/rebase-validation-five-layer-pipeline` -- canonical
+  rationale for the rebase-validate layers, silent thresholds, and ~15
+  rebase gotchas (zdiff3 corrupting resolvers, `--update-refs` moving
+  backup branches, auto-merger collapsing `it()` blocks).
+- `engineering/patterns/stacked-pr-tooling-landscape` -- survey of stacked-PR
+  tools (git-town, graphite, ghstack, spr) and the gap vp-git fills.
+- `engineering/concepts/agent-skills-tooling-landscape-validation-lifecycle-pipeline`
+  -- where `skill-check` sits in the broader skill-validation lifecycle and
+  why the pilot adoption.
+- `engineering/agents/vp-plugins-vp-beads-and-vp-knowledge` -- sibling
+  plugin synergy hub, validator convergence rules, delegation conventions.
