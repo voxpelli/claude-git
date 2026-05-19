@@ -67,7 +67,7 @@ not interchangeable, and the difference matters when you're trying to
 predict which commits will be dropped during a cascade.
 
 **`--empty=drop`** (rebase flag; `git rebase` default outside `--keep-base`
-is `--empty=stop`): controls what happens when a commit *becomes empty
+is `--empty=stop` on the merge backend): controls what happens when a commit *becomes empty
 after replay*. A commit becomes empty when all of its changes are already
 present on the new base — usually because your base-branch fix supersedes
 the commit's intent. With `--empty=drop`, git silently discards such

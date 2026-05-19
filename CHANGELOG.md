@@ -45,7 +45,7 @@
   (~50 lines) — flags `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_SKILL_DIR}`
   references and `../` path escapes that break under skills.sh
   symlinked install. skill-check has no equivalent. Warn-only.
-  Honors a future `claude-only: true` frontmatter opt-out. This
+  Honors `claude-only: true` frontmatter to opt out. This
   check is the part of 0.5.0 that earns its place unambiguously.
 - **`skill-check.config.json`** — suppresses
   `frontmatter.allowed_tools_format` (Claude Code uses array form)

@@ -9,16 +9,7 @@ export const ROOT = new URL('.', import.meta.url).pathname.replace(/\/$/, '')
  * @param {string} message
  * @returns {string}
  */
-export function formatError (file, message) {
-  return `${relative(ROOT, file)}: ${message}`
-}
-
-/**
- * @param {string} file
- * @param {string} message
- * @returns {string}
- */
-export function formatWarn (file, message) {
+export function formatLocation (file, message) {
   return `${relative(ROOT, file)}: ${message}`
 }
 

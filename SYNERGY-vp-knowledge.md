@@ -6,11 +6,12 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
 
 - **Plugin scaffolding shape** (2026-05-04) — Both plugins share:
   `.claude-plugin/plugin.json` manifest, `package.json` with `npm run check`
-  orchestrator (`run-p check:*`), root-level `validate-plugin.mjs`, MIT
-  license, `voxpelli` author, identical remark devDeps stack
-  (`remark-cli`, `remark-frontmatter`, `remark-preset-lint-consistent`,
-  `remark-preset-lint-recommended`, `js-yaml`, `npm-run-all2`).
-  Status: aligned · Last verified: 2026-05-06
+  orchestrator (vp-git: `run-p check:*`; vp-knowledge: sequential `&&` —
+  diverges here), root-level `validate-plugin.mjs`, MIT license, `voxpelli`
+  author, identical remark devDeps stack (`remark-cli`, `remark-frontmatter`,
+  `remark-preset-lint-consistent`, `remark-preset-lint-recommended`,
+  `js-yaml`, `npm-run-all2`).
+  Status: aligned · Last verified: 2026-05-19
 
 - **`validate-plugin.mjs` tool-reference audit** (2026-05-04) — Both
   plugins maintain a root-level `validate-plugin.mjs` that audits
@@ -26,9 +27,10 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
 ## Divergences
 
 - **Hooks/agents/skills scope** (2026-05-04) — vp-claude has 14 skills, 4
-  agents, 5 hooks. vp-git has 1 skill (`rebase-validate`), 0 agents, 0 hooks.
-  Domain choice — vp-git is a focused git-safety-skill plugin with no runtime
-  intervention surface; vp-claude is a multi-skill BM platform.
+  agents, 5 hooks. vp-git has 2 skills (`rebase-validate`, `stack-cascade`),
+  0 agents, 0 hooks. Domain choice — vp-git is a focused git-safety-skill
+  plugin with no runtime intervention surface; vp-claude is a multi-skill
+  BM platform.
   Convergence path: accept-difference · Reason: different plugin domains
   justify different scope.
 

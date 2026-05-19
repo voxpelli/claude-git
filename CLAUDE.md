@@ -104,7 +104,10 @@ cycle.
 **Portability -- `check-portability.mjs`** (warn-only, vp-git specific):
 flags `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_SKILL_DIR}` references and
 `../` path escapes that break under skills.sh symlinked install.
-Honors `claude-only: true` frontmatter to opt out of the check.
+Honors `claude-only: true` frontmatter to opt out of the check. Inline
+code spans and fenced code blocks are excluded from scanning so prose
+references (e.g. `` `../foo.md` ``) don't trigger false positives;
+self-test via `node check-portability.mjs --test`.
 
 ### Optional External Tools
 

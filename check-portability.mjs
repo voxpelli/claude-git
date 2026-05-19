@@ -2,15 +2,48 @@ import { readFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 
-import { ROOT, formatWarn, extractFrontmatter } from './plugin-utils.mjs'
+import { ROOT, formatLocation, extractFrontmatter } from './plugin-utils.mjs'
 
 // vp-git-specific: skills.sh installs skills via filesystem symlinks; bodies that
 // hard-code Claude Code's ${CLAUDE_PLUGIN_ROOT}/${CLAUDE_SKILL_DIR} or use ../
 // path escapes will not resolve outside the plugin loader. Warn-only — these
 // are deviation from cross-agent portability, not hard errors.
 
-const PORTABLE_VARS = /\$\{CLAUDE_PLUGIN_ROOT\}|\$\{CLAUDE_SKILL_DIR\}/g
-const PATH_ESCAPE = /\.\.\//g
+const PORTABLE_VARS = /\$\{CLAUDE_PLUGIN_ROOT\}|\$\{CLAUDE_SKILL_DIR\}/
+const PATH_ESCAPE = /\.\.\//
+
+/**
+ * Strip CRLF, frontmatter, fenced code blocks, and inline code spans so
+ * regex scans see prose only — backtick'd paths are documentation, not
+ * loader-resolved references.
+ * @param {string} raw
+ * @returns {string}
+ */
+function prepareBody (raw) {
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/^---\n[\s\S]*?\n---/, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/`[^`\n]+`/g, '')
+}
+
+// Self-test: `node check-portability.mjs --test`. Regression guard so a
+// future contributor who removes prepareBody's strip steps gets a loud
+// failure instead of the silent re-appearance of false-positive warnings.
+if (process.argv.includes('--test')) {
+  const { strict: assert } = await import('node:assert')
+  // Real catches — prose-level path references
+  assert.match(prepareBody('install path = "../bar"'), PATH_ESCAPE)
+  assert.match(prepareBody('source ../baz.sh'), PATH_ESCAPE)
+  assert.match(prepareBody('set ${CLAUDE_PLUGIN_ROOT}/foo'), PORTABLE_VARS)
+  // Skipped — inside inline code spans
+  assert.doesNotMatch(prepareBody('see `../../rebase-validate/references/silent-behaviors.md`'), PATH_ESCAPE)
+  assert.doesNotMatch(prepareBody('docs: `${CLAUDE_SKILL_DIR}/foo`'), PORTABLE_VARS)
+  // Skipped — inside fenced code blocks
+  assert.doesNotMatch(prepareBody('```\ncd ../../other\n```'), PATH_ESCAPE)
+  console.log('Self-test passed.')
+  process.exit(0)
+}
 
 /** @type {string[]} */
 const warnings = []
@@ -28,7 +61,7 @@ const skillFiles = (await readdir(skillsDir, { recursive: true }))
 for (const skillFile of skillFiles) {
   const skillContent = await readFile(skillFile, 'utf8')
   const fm = extractFrontmatter(skillContent)
-  // Deferred opt-out: skills declaring `claude-only: true` skip portability
+  // Skills declaring `claude-only: true` skip portability checks entirely.
   if (fm && fm['claude-only'] === true) continue
 
   const skillDir = dirname(skillFile)
@@ -44,18 +77,13 @@ for (const skillFile of skillFiles) {
     } catch {
       continue
     }
-    const body = raw
-      .replace(/\r\n/g, '\n')
-      .replace(/^---\n[\s\S]*?\n---/, '')
-
-    PORTABLE_VARS.lastIndex = 0
-    PATH_ESCAPE.lastIndex = 0
+    const body = prepareBody(raw)
 
     if (PORTABLE_VARS.test(body)) {
-      warnings.push(formatWarn(filePath, '${CLAUDE_PLUGIN_ROOT}/${CLAUDE_SKILL_DIR} will not resolve outside Claude Code; add `claude-only: true` if intentional'))
+      warnings.push(formatLocation(filePath, '${CLAUDE_PLUGIN_ROOT}/${CLAUDE_SKILL_DIR} will not resolve outside Claude Code; add `claude-only: true` if intentional'))
     }
     if (PATH_ESCAPE.test(body)) {
-      warnings.push(formatWarn(filePath, "'../' path escape may break under skills.sh symlinked install"))
+      warnings.push(formatLocation(filePath, "'../' path escape may break under skills.sh symlinked install"))
     }
   }
 }

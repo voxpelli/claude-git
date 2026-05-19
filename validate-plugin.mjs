@@ -2,7 +2,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { ROOT, formatError, formatWarn, extractFrontmatter } from './plugin-utils.mjs'
+import { ROOT, formatLocation, extractFrontmatter } from './plugin-utils.mjs'
 
 /** @type {string[]} */
 const errors = []
@@ -15,7 +15,7 @@ const warnings = []
  * @param {string} message
  */
 function error (file, message) {
-  errors.push(formatError(file, message))
+  errors.push(formatLocation(file, message))
 }
 
 /**
@@ -23,7 +23,7 @@ function error (file, message) {
  * @param {string} message
  */
 function warn (file, message) {
-  warnings.push(formatWarn(file, message))
+  warnings.push(formatLocation(file, message))
 }
 
 /**
