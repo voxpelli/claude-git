@@ -77,10 +77,14 @@ for (const skillFile of skillFiles) {
     try {
       raw = await readFile(filePath, 'utf8')
     } catch (err) {
-      const e = /** @type {NodeJS.ErrnoException} */ (err)
       // Surface read failures (broken symlinks under skills.sh install are
       // precisely what this script exists to detect — don't swallow them).
-      warnings.push(formatLocation(filePath, `Could not read file (${e.code ?? 'ERR_UNKNOWN'}): ${e.message}`))
+      if (err instanceof Error) {
+        const code = /** @type {NodeJS.ErrnoException} */ (err).code ?? 'ERR_UNKNOWN'
+        warnings.push(formatLocation(filePath, `Could not read file (${code}): ${err.message}`))
+      } else {
+        warnings.push(formatLocation(filePath, `Could not read file: ${String(err)}`))
+      }
       continue
     }
     const body = prepareBody(raw)

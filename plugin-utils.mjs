@@ -36,6 +36,6 @@ export function extractFrontmatter (content) {
     }
     return { ok: false, error: new Error('Frontmatter parsed to a non-object value') }
   } catch (err) {
-    return { ok: false, error: /** @type {Error} */ (err) }
+    return { ok: false, error: err instanceof Error ? err : new Error(String(err)) }
   }
 }

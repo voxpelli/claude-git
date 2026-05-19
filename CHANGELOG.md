@@ -29,16 +29,63 @@
 
 - **`stack-cascade` safety hardening**: Step 2's tag-existence check now
   captures `git tag -l` to a variable before testing, so `set -e` catches
-  a corrupt-refs failure instead of silently failing open (an `if` pipeline
-  would have treated the failure as "no tags found" and overwritten any
-  existing rollback anchors). The Rollback recipe gains a verification
-  pass that confirms every safety tag and branch ref exist before mutating
-  any ref — a mid-pass failure now reports "no refs changed" rather than
-  leaving the stack half-restored.
+  a corrupt-refs failure instead of silently failing open (an `if` test
+  would have consumed the non-zero exit, bypassing `set -e`, and the
+  cascade would have overwritten any existing rollback anchors). The
+  Rollback recipe gains a verification pass that confirms every safety tag
+  and branch ref exist before mutating any ref — a mid-pass failure now
+  reports "no refs changed" rather than leaving the stack half-restored.
 - **`effort: high` on both skills**: enforces full effort level when either
   `/stack-cascade` or `/rebase-validate` runs, regardless of session
   default. Destructive runbook execution and multi-layer parallel
   verification both warrant full reasoning depth.
+- **`check-portability` excludes inline code spans and fenced code blocks**
+  from regex scanning. Prose references like `` `../foo.md` `` no longer
+  trigger false positives. A `--test` self-test (invoked manually via
+  `node check-portability.mjs --test`) acts as a regression guard for the
+  strip steps.
+- **`formatError`/`formatWarn` collapsed to `formatLocation`** in
+  `plugin-utils.mjs`. The two were byte-identical; severity was already
+  encoded entirely at call sites. Cleaner shape for the future
+  `@voxpelli/claude-plugin-tools` extraction tracked in the SYNERGY files.
+- **`extractFrontmatter` returns a discriminated union**
+  (`{ ok: true, fm } | { ok: false, error }`) instead of
+  `Record | undefined`. Callers can now distinguish "no frontmatter block"
+  from "YAML parse error" from "non-object value" — each carries an
+  `Error` with a useful message.
+
+### Fixed
+
+- **`validate-plugin` surfaces YAML parse-error location** when a
+  SKILL.md or agent file has malformed frontmatter. Previously the
+  parser's `try/catch` swallowed the error and reported "Missing or
+  invalid YAML frontmatter" with no detail; the message now includes
+  js-yaml's line/column suffix (e.g. `bad indentation of a mapping entry
+  (1:20)`), so contributors can locate the broken field immediately.
+- **`check-portability` no longer silently skips unreadable files**.
+  A broken symlink, EACCES, EMFILE, or other I/O error during the
+  per-file `readFile` produces a warning with the error code instead of
+  being swallowed by an empty `catch`. Broken symlinks under
+  skills.sh-style symlinked install are precisely what this lint exists
+  to detect; silent skip defeated the script's purpose.
+- **`check-portability` no longer emits a false-positive warning on its
+  own documentation prose**. The previous regex matched `../`
+  unconditionally, triggering on doc cross-references inside backtick
+  code spans (e.g.
+  `` `../../rebase-validate/references/silent-behaviors.md` ``). The
+  preprocessing now strips inline code spans and fenced code blocks
+  before scanning.
+- **`PORTABLE_VARS` / `PATH_ESCAPE` regex `/g` flag removed** to
+  eliminate the stateful-regex + `.test()` footgun. The `lastIndex = 0`
+  resets that papered over it are gone; a future contributor adding a
+  third regex consumer no longer needs to remember to reset state.
+- **Doc wording**: CHANGELOG and `check-portability.mjs` no longer
+  describe the `claude-only: true` opt-out as "deferred" or "future" —
+  the opt-out has been shipped and active since 0.5.0.
+- **`SYNERGY-vp-knowledge.md` self-consistency**: the Shared Patterns
+  scaffolding entry now notes that vp-knowledge uses sequential `&&`
+  rather than `run-p check:*`, and the Divergences entry reflects
+  vp-git's current skill count (2: `rebase-validate` + `stack-cascade`).
 
 ## 0.5.0 (2026-04-28)
 
