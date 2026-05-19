@@ -60,9 +60,11 @@ const skillFiles = (await readdir(skillsDir, { recursive: true }))
 
 for (const skillFile of skillFiles) {
   const skillContent = await readFile(skillFile, 'utf8')
-  const fm = extractFrontmatter(skillContent)
+  const fmResult = extractFrontmatter(skillContent)
   // Skills declaring `claude-only: true` skip portability checks entirely.
-  if (fm && fm['claude-only'] === true) continue
+  // YAML parse failures here are validate-plugin's concern; portability
+  // proceeds against the raw body.
+  if (fmResult.ok && fmResult.fm['claude-only'] === true) continue
 
   const skillDir = dirname(skillFile)
   const entries = await readdir(skillDir, { recursive: true })
@@ -74,7 +76,11 @@ for (const skillFile of skillFiles) {
     let raw
     try {
       raw = await readFile(filePath, 'utf8')
-    } catch {
+    } catch (err) {
+      const e = /** @type {NodeJS.ErrnoException} */ (err)
+      // Surface read failures (broken symlinks under skills.sh install are
+      // precisely what this script exists to detect — don't swallow them).
+      warnings.push(formatLocation(filePath, `Could not read file (${e.code ?? 'ERR_UNKNOWN'}): ${e.message}`))
       continue
     }
     const body = prepareBody(raw)

@@ -200,11 +200,12 @@ const SKILL_REQUIRED = ['name', 'description', 'user-invocable', 'allowed-tools'
 
 for (const file of skillFiles) {
   const content = await readFile(file, 'utf8')
-  const fm = extractFrontmatter(content)
-  if (!fm) {
-    error(file, 'Missing or invalid YAML frontmatter')
+  const fmResult = extractFrontmatter(content)
+  if (!fmResult.ok) {
+    error(file, `Missing or invalid YAML frontmatter: ${fmResult.error.message}`)
     continue
   }
+  const fm = fmResult.fm
   for (const field of SKILL_REQUIRED) {
     if (!(field in fm)) {
       error(file, `Missing required frontmatter field: ${field}`)
@@ -249,11 +250,12 @@ if (existsSync(agentsDir)) {
 
   for (const file of agentFiles) {
     const content = await readFile(file, 'utf8')
-    const fm = extractFrontmatter(content)
-    if (!fm) {
-      error(file, 'Missing or invalid YAML frontmatter')
+    const fmResult = extractFrontmatter(content)
+    if (!fmResult.ok) {
+      error(file, `Missing or invalid YAML frontmatter: ${fmResult.error.message}`)
       continue
     }
+    const fm = fmResult.fm
     for (const field of AGENT_REQUIRED) {
       if (!(field in fm)) {
         error(file, `Missing required frontmatter field: ${field}`)
