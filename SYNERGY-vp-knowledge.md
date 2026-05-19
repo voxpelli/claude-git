@@ -10,7 +10,7 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
   license, `voxpelli` author, identical remark devDeps stack
   (`remark-cli`, `remark-frontmatter`, `remark-preset-lint-consistent`,
   `remark-preset-lint-recommended`, `js-yaml`, `npm-run-all2`).
-  Status: aligned · Last verified: 2026-05-04
+  Status: aligned · Last verified: 2026-05-06
 
 - **`validate-plugin.mjs` tool-reference audit** (2026-05-04) — Both
   plugins maintain a root-level `validate-plugin.mjs` that audits
@@ -21,7 +21,7 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
   extraction candidate alongside vp-beads's mirror entry — see
   `SYNERGY-vp-beads.md` Extraction Candidates ("Paired bundle:
   `@voxpelli/claude-plugin-tools`").
-  Status: drifting · Last verified: 2026-05-04
+  Status: drifting · Last verified: 2026-05-06
 
 ## Divergences
 
@@ -34,7 +34,30 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
 
 ## Extraction Candidates
 
-_No entries yet._
+- **`check-portability.mjs` portability lint** (2026-05-06) — vp-git ships
+  a root-level portability lint (warn-only) flagging `${CLAUDE_PLUGIN_ROOT}`
+  and `../` references that won't resolve outside Claude Code, with
+  `claude-only: true` opt-out. Reciprocates vp-knowledge's "adopt-soon"
+  entry on their side. Strong co-extraction candidate alongside
+  `plugin-utils.mjs` for a `@voxpelli/claude-plugin-tools` bundle.
+  Source: `check-portability.mjs` · Readiness: ready · Effort: trivial
+
+- **`plugin-utils.mjs` shared utility module** (2026-05-06) — vp-git
+  extracted `ROOT`, `formatError`, `formatWarn`, `extractFrontmatter` into
+  a separate module consumed by both `validate-plugin.mjs` and
+  `check-portability.mjs`. vp-knowledge inlines the same helpers in its
+  358-line validator. Reciprocates vp-knowledge's "consider" entry —
+  co-extract with check-portability.mjs.
+  Source: `plugin-utils.mjs` · Readiness: ready · Effort: trivial
+
+- **`skill-check` spec validator (pilot)** (2026-05-06) — vp-git runs
+  `npx --yes skill-check check --no-security-scan` as `check:spec`, with
+  `skill-check.config.json` suppressing two rules that conflict with
+  Claude Code conventions (`allowed_tools_format`, `unknown_fields`).
+  Framed as a pilot per commit `b021249` — reassess adoption after a
+  release cycle. Reciprocates vp-knowledge's "consider" entry.
+  Source: `package.json` `check:spec` + `skill-check.config.json` ·
+  Readiness: proof-of-concept · Effort: trivial
 
 ## They Have / We Don't
 
