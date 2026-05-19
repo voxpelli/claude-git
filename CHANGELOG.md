@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **New skill: `stack-cascade`** — companion to `rebase-validate`. Codifies
+  the "land a fix on a base branch in a stacked-PR chain, propagate to all
+  descendants" workflow: safety-tagging (with the easy-to-bungle
+  retag-base-to-pre-commit-SHA step + WHY-tags-not-branches explanation),
+  `git rebase --update-refs --empty=drop` from the tip, a mandatory
+  post-rebase ancestry check to surface silent orphan-ref corruption,
+  ecosystem-agnostic conflict-resolution heuristics with JS examples as
+  parentheticals, dependency-drift recovery after branch switches,
+  generated-artifact rebuild gotcha when validation runs against codegen
+  output, and a hardened push step: `--atomic` (all-or-nothing multi-ref
+  push) + per-ref `--force-with-lease=<branch>:<sha>` pinned to the
+  safety-tag SHAs (defeats the "fetch reset the lease anchor, teammate's
+  force-push silently overwritten" trap). Generic across ecosystems;
+  per-ecosystem dep-refresh + check commands noted as examples (npm shown).
+- **New reference file: `stack-cascade/references/silent-behaviors.md`**
+  covering `git rerere` learn-vs-replay log-line semantics with audit
+  guidance, and the `--empty=drop` vs `--reapply-cherry-picks` distinction
+  including the grandchild-re-replay gotcha. Companion to (does not
+  duplicate) `rebase-validate/references/silent-behaviors.md`.
+- README + CLAUDE.md updated to register the new skill.
+
 ## 0.5.0 (2026-04-28)
 
 ### Changes

@@ -18,6 +18,9 @@ skills/
   rebase-validate/SKILL.md               # Five-layer rebase validation pipeline
     references/
       silent-behaviors.md                 # Silent behaviors: tool thresholds, rerere, --update-refs
+  stack-cascade/SKILL.md                 # Safe propagation of a base-branch fix through a PR stack
+    references/
+      silent-behaviors.md                 # rerere learn-vs-replay + --empty=drop vs --reapply-cherry-picks
 plugin-utils.mjs                         # Shared helpers (ROOT, formatError/Warn, extractFrontmatter)
 validate-plugin.mjs                      # Layer 1: structural validator (plugin.json + frontmatter)
 check-portability.mjs                    # vp-git-specific: skills.sh portability warnings
@@ -26,12 +29,19 @@ skill-check.config.json                  # thedaviddias/skill-check config (rule
 
 ## Components
 
-### Skills (1)
+### Skills (2)
 
 - **rebase-validate** -- Five-layer pipeline for verifying rebase correctness:
   ref verification, range-diff, sem diff, weave preview, duplicate detection,
   and functional oracle. Degrades gracefully when sem/weave are not installed.
   User-invocable as `/rebase-validate`.
+- **stack-cascade** -- Mechanical companion to rebase-validate. Codifies the
+  "land a fix on a base branch in a stacked-PR chain, propagate through all
+  descendants" workflow: safety tagging, `--update-refs --empty=drop` from
+  the tip, conflict-resolution heuristics, dep-drift recovery,
+  `--force-with-lease` push, rollback recipe. Generic across ecosystems. The
+  two skills compose: stack-cascade *executes*, rebase-validate *verifies*.
+  User-invocable as `/stack-cascade`.
 
 ## Development
 

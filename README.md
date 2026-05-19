@@ -34,6 +34,11 @@ Claude Code's resolution order to dedupe.
 - **`/rebase-validate`** -- Five-layer pipeline for verifying rebase
   correctness: ref verification, range-diff, sem diff, weave preview,
   duplicate detection, and functional tests.
+- **`/stack-cascade`** -- Safe execution of "land a fix on a base branch,
+  then propagate through all descendant branches" in a stacked-PR chain:
+  safety tagging, `--update-refs --empty=drop` rebase, conflict-resolution
+  heuristics, dep-drift recovery, force-with-lease push. Companion to
+  `/rebase-validate`: stack-cascade executes, rebase-validate verifies.
 
 ## Optional Tools
 
