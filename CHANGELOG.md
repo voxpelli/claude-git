@@ -25,6 +25,21 @@
   duplicate) `rebase-validate/references/silent-behaviors.md`.
 - README + CLAUDE.md updated to register the new skill.
 
+### Changed
+
+- **`stack-cascade` safety hardening**: Step 2's tag-existence check now
+  captures `git tag -l` to a variable before testing, so `set -e` catches
+  a corrupt-refs failure instead of silently failing open (an `if` pipeline
+  would have treated the failure as "no tags found" and overwritten any
+  existing rollback anchors). The Rollback recipe gains a verification
+  pass that confirms every safety tag and branch ref exist before mutating
+  any ref — a mid-pass failure now reports "no refs changed" rather than
+  leaving the stack half-restored.
+- **`effort: high` on both skills**: enforces full effort level when either
+  `/stack-cascade` or `/rebase-validate` runs, regardless of session
+  default. Destructive runbook execution and multi-layer parallel
+  verification both warrant full reasoning depth.
+
 ## 0.5.0 (2026-04-28)
 
 ### Changes

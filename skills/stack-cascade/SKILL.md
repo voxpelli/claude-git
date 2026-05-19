@@ -71,9 +71,13 @@ PURPOSE="<short-name>"   # e.g. "beta", "auth-fix", "mock-fields"
   set -euo pipefail
   # Refuse to proceed if any tag in this namespace already exists — overwriting
   # them with `git tag -f` below would silently destroy a previous cascade's
-  # rollback anchors.
-  if git tag -l "stack-${PURPOSE}-start/*" | grep -q .; then
-    echo "PURPOSE '$PURPOSE' already has tags; pick a different name or clean them up first" >&2
+  # rollback anchors. Capturing to a variable lets `set -e` abort if
+  # `git tag -l` itself fails (corrupt refs, packed-refs lock) — an `if`
+  # pipeline would silently treat that failure as "no existing tags".
+  EXISTING_TAGS=$(git tag -l "stack-${PURPOSE}-start/*")
+  if [[ -n "$EXISTING_TAGS" ]]; then
+    echo "PURPOSE '$PURPOSE' already has tags; pick a different name or clean them up first:" >&2
+    echo "$EXISTING_TAGS" >&2
     exit 1
   fi
   for b in <ordered list of branch names>; do   # e.g. pr5 pr6 pr7 pr8 ...
@@ -309,19 +313,30 @@ started, validation failed mysteriously, push got rejected):
     [ ! -e "$git_dir/$sentinel" ] || { echo "in-progress git operation ($sentinel) — abort it first" >&2; exit 1; }
   done
 
+  # Verification pass — confirm every safety tag AND branch ref exist
+  # BEFORE mutating any ref. A mid-loop failure would leave some branches
+  # restored and others not; partial rollback looks like success but isn't.
   for b in <ordered list of branch names>; do
     tag="stack-${PURPOSE}-start/$b"
     git rev-parse --verify "$tag^{commit}" >/dev/null \
-      || { echo "Missing safety tag '$tag' — rollback aborted" >&2; exit 1; }
-    git update-ref "refs/heads/$b" "$tag"
+      || { echo "Missing safety tag '$tag' — rollback aborted (no refs changed)" >&2; exit 1; }
+    git rev-parse --verify "refs/heads/$b" >/dev/null \
+      || { echo "Branch ref 'refs/heads/$b' does not exist — rollback aborted (no refs changed)" >&2; exit 1; }
+  done
+
+  # Mutation pass — all preconditions met, restore every branch.
+  for b in <ordered list of branch names>; do
+    git update-ref "refs/heads/$b" "stack-${PURPOSE}-start/$b"
   done
 )
 ```
 
-This restores every branch to its pre-cascade tip. The base branch returns
-to its pre-fix state too — but ONLY if you completed Step 2's retag of the
-base. If the base tag still points at your fix commit, this loop is a no-op
-for the base.
+The verification pass ensures every safety tag and branch ref exist before
+any ref is mutated — a failed precondition prints "no refs changed" and
+aborts cleanly. The mutation pass then restores every branch to its
+pre-cascade tip. The base branch returns to its pre-fix state too — but
+ONLY if you completed Step 2's retag of the base. If the base tag still
+points at your fix commit, this loop is a no-op for the base.
 
 Then re-investigate without time pressure.
 
