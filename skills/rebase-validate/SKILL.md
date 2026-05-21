@@ -166,9 +166,12 @@ git diff --stat old-branch new-branch
 ```
 
 Summarize by change type and file. **MCP path:** you already hold the structured
-JSON — read the `change_type`/`file` counts directly (and apply the zero-result
-check below); no shell needed. **CLI path:** pipe through the script, which
-normalizes both field shapes and fails loud rather than reporting a false zero:
+JSON — read the `change_type`/`file` counts directly; no shell needed. Apply the
+same guards the script enforces below: if the result has no `changes` array, or a
+record lacks both `change_type` and `file`, treat it as schema drift and do NOT
+report zero. Then apply the zero-result check below. **CLI path:** pipe through
+the script, which normalizes both field shapes and fails loud rather than
+reporting a false zero:
 ```bash
 sem diff --format json old-branch..new-branch | python3 -c "
 import json, sys, collections
@@ -188,8 +191,10 @@ for f, n in by_file.most_common(15): print(f'  {n:3d} {f}')
 "
 ```
 
-Focus on `added` entities (backup has, rebased doesn't) — these are potential
-losses. Filter out intentionally deleted files before investigating.
+Focus on `deleted` entities (backup has, rebased doesn't) — with `base_ref` =
+old-branch and `target_ref` = new-branch, a backup-only entity surfaces as
+`deleted`. These are potential losses; filter out intentionally deleted files
+before investigating.
 
 **A zero/empty result does not clear test files or large files.** sem silently
 yields no entities for `describe()/it()/test()` blocks (call expressions) and for
@@ -334,7 +339,7 @@ the most damage.
 | Finding | Classification | Action |
 |---------|---------------|--------|
 | `!` commit in range-diff | Conflict resolution | Review the diff-of-diff |
-| `added` entity in sem (backup-only) | Potential loss | Check if intentionally deleted |
+| `deleted` entity in sem (backup-only, base=old/target=new) | Potential loss | Check if intentionally deleted |
 | Duplicate test block (same describe scope) | Rebase artifact | Delete the stale copy |
 | Duplicate test name (cross describe scope) | Pre-existing pattern | Note for future cleanup |
 | weave conflict | Unresolved divergence | Expected if target moved forward |
