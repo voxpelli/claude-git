@@ -165,19 +165,21 @@ function dropped from an otherwise-present file. Record Layer 2 as *unavailable*
 git diff --stat old-branch new-branch
 ```
 
-Summarize by change type and file. On the MCP path you already hold the JSON —
-summarize it directly, or save it to a file and run the script with
-`python3 -c "…" < sem.json`. On the CLI path, pipe straight in (shown). The
-script accepts **either** field shape:
+Summarize by change type and file. **MCP path:** you already hold the structured
+JSON — read the `change_type`/`file` counts directly (and apply the zero-result
+check below); no shell needed. **CLI path:** pipe through the script, which
+normalizes both field shapes and fails loud rather than reporting a false zero:
 ```bash
 sem diff --format json old-branch..new-branch | python3 -c "
 import json, sys, collections
 data = json.load(sys.stdin)
 changes = data.get('changes')
-if changes is None:
-    sys.exit('no \\'changes\\' key — Step 2 produced no entity diff; do NOT read as zero changes')
+if not isinstance(changes, list):
+    sys.exit('Step 2: no usable changes[] — sem produced no entity diff; do NOT read as zero changes')
 ct = lambda c: c.get('change_type') or c.get('changeType')
 fp = lambda c: c.get('file') or c.get('filePath')
+if any(ct(c) is None or fp(c) is None for c in changes):
+    print('  WARNING: records with unrecognized fields — possible sem schema drift; counts may be wrong', file=sys.stderr)
 by_type = collections.Counter(ct(c) for c in changes)
 by_file = collections.Counter(fp(c) for c in changes)
 for t, n in by_type.most_common(): print(f'  {t}: {n}')
