@@ -54,6 +54,7 @@ const KNOWN_MCP_PREFIXES = [
   'mcp__tavily__',
   'mcp__raindrop__',
   'mcp__readwise__',
+  'mcp__sem__',
 ]
 
 const VALID_AGENT_COLORS = new Set(['blue', 'cyan', 'green', 'yellow', 'magenta', 'red'])

@@ -29,6 +29,21 @@ zero entities even when they are under the 32KB limit.
 **Design constraint**: keep test files under 30KB. When a file approaches this
 limit, split it into focused modules.
 
+## sem MCP vs CLI: field names and the CLI-only gap
+
+sem exposes two surfaces with subtly different output, easy to mix up:
+
+- **Field naming.** The MCP tools (`mcp__sem__sem_diff`) emit **snake_case**
+  (`change_type`, `entity_name`, `entity_type`, `file`). The CLI `--format json`
+  emits **camelCase** (`changeType`, `filePath`). A parser written for one
+  silently produces empty counts on the other — normalize with
+  `c.get('change_type') or c.get('changeType')` (see Step 2 summarizer).
+- **CLI-only commands.** `graph`, `verify`, and `stats` have **no MCP tool**.
+  For a dependency graph, approximate with `mcp__sem__sem_impact` `mode=deps` /
+  `mode=dependents` (direct edges; recurse for transitive). Call-arity `verify`
+  and lifetime `stats` require shelling out to the `sem` CLI — there is no
+  MCP fallback for them.
+
 ## weave: WEAVE_MAX_DUPLICATES
 
 When a file has more than 10 entities with the same name, weave skips

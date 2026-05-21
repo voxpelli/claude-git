@@ -9,8 +9,10 @@ allowed-tools:
   - Grep
   - Glob
   - Agent
+  - mcp__sem__sem_diff
+  - mcp__sem__sem_impact
 license: MIT
-compatibility: "Requires git. Optional CLI tools (graceful degradation): sem, weave, jscpd (via npx), ast-grep, python3 (Step 2 summarizer)."
+compatibility: "Requires git. Optional tools (graceful degradation): sem (MCP tool or CLI), weave, jscpd (via npx), ast-grep, python3 (Step 2 summarizer)."
 ---
 
 # Rebase Validation — Five-Layer Pipeline
@@ -33,7 +35,7 @@ If the user just finished a rebase and wants validation, run this sequence:
 ```
 Step 0: Verify refs (are we comparing the right things?)
 Step 1: git range-diff -s (commit overview — seconds)
-Step 2: sem diff --format json (entity-level — if sem is available)
+Step 2: sem entity-level diff — MCP (mcp__sem__sem_diff) or CLI, if available
 Step 3: weave preview target (merge readiness — if weave is available)
 Step 4: jscpd + duplicate grep (token-level — catches what sem misses)
 Step 5: project validation suite (functional oracle)
@@ -122,21 +124,50 @@ git range-diff -s ... | grep -c '>'   # added
 ## Step 2: `sem diff` (Entity-Level)
 
 Compares named code entities between branches. See
-`references/silent-behaviors.md` for limitations.
+`references/silent-behaviors.md` for limitations (incl. the MCP/CLI field-name
+difference noted below). Prefer the most capable backend available, in this order:
 
+**Tier 1 — sem MCP (preferred when available).** Call `mcp__sem__sem_diff`
+directly with `base_ref` = old-branch and `target_ref` = new-branch. Pass
+`file_path` to scope to a single file rather than diffing a whole diverged branch
+(the 900-entity noise trap — see `references/silent-behaviors.md`). It returns
+JSON shaped:
+```json
+{ "changes": [ { "change_type": "added|modified|deleted|renamed",
+                 "entity_name": "...", "entity_type": "...", "file": "..." } ],
+  "total_changes": 17 }
+```
+For risk-ranking a large change set, `mcp__sem__sem_impact` (`file_path` +
+`entity_name`, `mode=all`) surfaces the highest-fan-in changed entity to direct
+attention first (see the Agent Delegation Pattern below).
+
+**Tier 2 — sem CLI (fallback).**
 ```bash
-sem diff --format json old-branch..new-branch
+command -v sem >/dev/null 2>&1 && sem diff --format json old-branch..new-branch
 # Alternative syntax if dotdot doesn't work:
 # sem diff --from old-branch --to new-branch --format json
 ```
+Note: the CLI emits **camelCase** (`changeType`, `filePath`); the MCP emits
+**snake_case** (`change_type`, `file`). The summarizer below handles both.
 
-Summarize by change type and file:
+**Tier 3 — git (degraded).** If neither MCP nor CLI is available, fall back to a
+commit-level summary and proceed to Step 3:
 ```bash
+git diff --stat old-branch new-branch
+```
+
+Summarize by change type and file. The script reads JSON on stdin and accepts
+**either** shape — CLI camelCase or MCP snake_case:
+```bash
+# CLI path: pipe straight in (shown). MCP path: save the sem_diff tool result to
+# a file and feed it instead — replace the pipe with: python3 -c "…" < sem.json
 sem diff --format json old-branch..new-branch | python3 -c "
 import json, sys, collections
 data = json.load(sys.stdin)
-by_type = collections.Counter(c['changeType'] for c in data['changes'])
-by_file = collections.Counter(c['filePath'] for c in data['changes'])
+ct = lambda c: c.get('change_type') or c.get('changeType')
+fp = lambda c: c.get('file') or c.get('filePath')
+by_type = collections.Counter(ct(c) for c in data['changes'])
+by_file = collections.Counter(fp(c) for c in data['changes'])
 for t, n in by_type.most_common(): print(f'  {t}: {n}')
 print()
 for f, n in by_file.most_common(15): print(f'  {n:3d} {f}')
@@ -145,11 +176,6 @@ for f, n in by_file.most_common(15): print(f'  {n:3d} {f}')
 
 Focus on `added` entities (backup has, rebased doesn't) — these are potential
 losses. Filter out intentionally deleted files before investigating.
-
-**Check availability first**:
-```bash
-command -v sem >/dev/null 2>&1 || echo "sem not installed — skipping to Step 3"
-```
 
 ## Step 3: `weave preview` (Merge Readiness)
 
@@ -266,7 +292,7 @@ For large rebases, delegate verification to parallel agents:
 
 ```
 Agent 1: git range-diff -s (commit correspondence)
-Agent 2: sem diff --format json (entity-level, if available)
+Agent 2: sem entity-level diff — mcp__sem__sem_diff if available, else sem CLI
 Agent 3: weave preview target (merge readiness, if available)
 Agent 4: jscpd + grep (duplicate detection)
 Agent 5: project validation suite (lint + types + tests)
@@ -277,6 +303,11 @@ sequentially otherwise). Check `range-diff` and `jscpd` results first
 (arrive in seconds, highest signal). The gap between "rebase complete"
 and "verification results" is dangerous — kick off verification immediately,
 decide nothing until results arrive.
+
+For a large change set, have Agent 2 follow its diff with `mcp__sem__sem_impact`
+on the modified entities and review the highest-fan-in one first — the entity
+with the most transitive dependents is where a botched conflict resolution does
+the most damage.
 
 ## Classifying Findings
 

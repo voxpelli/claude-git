@@ -57,10 +57,23 @@ instruction. Could be triggered by a PostToolUse hook on `git rebase
 --continue` or by detecting that the current branch was just rebased (reflog
 check).
 
+Sketched sem-MCP call shape (the structured surface lowers the build cost but
+does not, by itself, justify building yet): `mcp__sem__sem_diff` (original-target
+vs HEAD) → `mcp__sem__sem_impact` to risk-rank the modified entities →
+`mcp__sem__sem_context` to hand each high-fan-in entity to a subagent as a
+token-budgeted pack → `mcp__sem__sem_blame` to attribute the conflict-resolution
+commits. Deferred: the skill carries the value today; revive when autonomous
+post-rebase validation is actually wanted.
+
 ### merge-auditor
 
 Autonomous agent that runs merge-validate after every `git merge`. Checks
 for entity-level regressions, duplicate code, and stale references.
+
+Sketched sem-MCP call shape: `mcp__sem__sem_diff` (HEAD~1 vs HEAD) for the merge
+delta → `mcp__sem__sem_impact` `mode=dependents` to find stale callers of merged
+code → `mcp__sem__sem_blame` to detect a silent one-sided overwrite of a
+conflict. Deferred on the same basis as rebase-verifier.
 
 ## Future Hooks
 
@@ -92,6 +105,16 @@ the rebase was validated.
 
 ### With sem/weave ecosystem
 
+- The sem MCP server (`sem mcp`, stdio — 6 tools: `sem_entities`, `sem_diff`,
+  `sem_blame`, `sem_impact`, `sem_log`, `sem_context`) gives the pipeline a
+  structured, agent-native path alongside the Bash CLI. `rebase-validate`
+  prefers it for Layer 2 (MCP → CLI → git). `sem_context` (token-budgeted,
+  role-stratified context packs for subagents), `sem_impact` (transitive-impact
+  risk-ranking), and the weave→sem→LSP layering are the building blocks the
+  deferred agents above would assemble.
+- Treat sem as one replaceable leg of a portfolio (structural-AST), not a
+  dependency: grep → sem → repo-map → embeddings, with the built-in LSP tool for
+  type-level precision. MIT, one binary, no index — low lock-in.
 - As sem adds test-file entity extraction (describe/it blocks), the validation
   pipeline's Layer 2 coverage will automatically improve
 - As weave exposes `WEAVE_MAX_DUPLICATES` tuning, Layer 3 can cover more
