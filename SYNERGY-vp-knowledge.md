@@ -16,13 +16,15 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
 - **`validate-plugin.mjs` tool-reference audit** (2026-05-04) — Both
   plugins maintain a root-level `validate-plugin.mjs` that audits
   `mcp__*__*` tool patterns mentioned in skill prose against declared
-  `allowed-tools` frontmatter. From vp-claude's side: 358 lines vs
-  vp-git's 330 (28-line gap, plugin-specific extensions including the
-  gardener read-only invariant and `KNOWN_MCP_PREFIXES` allowlist). Strong
-  extraction candidate alongside vp-beads's mirror entry — see
-  `SYNERGY-vp-beads.md` Extraction Candidates ("Paired bundle:
-  `@voxpelli/claude-plugin-tools`").
-  Status: drifting · Last verified: 2026-05-06
+  `allowed-tools` frontmatter. vp-knowledge ~368 lines vs vp-git ~333 (was
+  358/330). The shared core (~200 lines) is real but shrinking as a fraction —
+  each plugin's extensions (vp-knowledge's gardener read-only invariant +
+  `SKILL_KNOWN_FIELDS`; vp-git's instanceof-guard hardening) dominate.
+  Extraction is **refuted as premature** (validated 2026-05-21). The per-plugin
+  `KNOWN_MCP_PREFIXES` allowlist is **accept-difference, not drift** — each
+  plugin allowlists only the MCP servers its own skills reference.
+  Status: accept-difference (was drifting) · Revival trigger: shared core stable
+  2+ sprints AND a 3rd plugin needs a core-level change · Last verified: 2026-05-21
 
 ## Divergences
 
@@ -39,27 +41,34 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
 - **`check-portability.mjs` portability lint** (2026-05-06) — vp-git ships
   a root-level portability lint (warn-only) flagging `${CLAUDE_PLUGIN_ROOT}`
   and `../` references that won't resolve outside Claude Code, with
-  `claude-only: true` opt-out. Reciprocates vp-knowledge's "adopt-soon"
-  entry on their side. Strong co-extraction candidate alongside
-  `plugin-utils.mjs` for a `@voxpelli/claude-plugin-tools` bundle.
-  Source: `check-portability.mjs` · Readiness: ready · Effort: trivial
+  `claude-only: true` opt-out. Exists only in vp-git. **Convergence path:
+  copy-on-demand, not an npm package** (validated 2026-05-21) — a 106-line
+  self-contained file; if vp-knowledge wants it, copy the file rather than
+  publish a dependency for a single consumer.
+  Source: `check-portability.mjs` · Readiness: ready (copy-on-demand) · Effort: trivial
 
 - **`plugin-utils.mjs` shared utility module** (2026-05-06) — vp-git
-  extracted `ROOT`, `formatError`, `formatWarn`, `extractFrontmatter` into
-  a separate module consumed by both `validate-plugin.mjs` and
-  `check-portability.mjs`. vp-knowledge inlines the same helpers in its
-  358-line validator. Reciprocates vp-knowledge's "consider" entry —
-  co-extract with check-portability.mjs.
-  Source: `plugin-utils.mjs` · Readiness: ready · Effort: trivial
+  extracted `ROOT`, `formatLocation`, `extractFrontmatter` (NOT
+  `formatError`/`formatWarn` — collapsed into `formatLocation`) into a module
+  consumed by `validate-plugin.mjs` and `check-portability.mjs`. ~18 lines of
+  platform-native boilerplate, vp-git-only. **Refuted as premature** (validated
+  2026-05-21): a versioned 3-repo dependency to share ~18 lines violates
+  simplicity-over-correctness and the ASK-FIRST dependency gate.
+  Source: `plugin-utils.mjs` · Readiness: refuted (accept-difference) · Revival
+  trigger: a 2nd plugin needs the helpers AND shared surface exceeds ~50 stable
+  lines — even then prefer copy/subtree
 
 - **`skill-check` spec validator (pilot)** (2026-05-06) — vp-git runs
   `npx --yes skill-check check --no-security-scan` as `check:spec`, with
   `skill-check.config.json` suppressing two rules that conflict with
   Claude Code conventions (`allowed_tools_format`, `unknown_fields`).
-  Framed as a pilot per commit `b021249` — reassess adoption after a
-  release cycle. Reciprocates vp-knowledge's "consider" entry.
+  Reassessed after the 0.7.0 cycle: 100/100 zero-findings is weak signal and
+  largely redundant with vp-git's own validator; single-maintainer + unpinned
+  `npx --yes` is a supply-chain caution. **Graduation gate** (validated
+  2026-05-21): promote to siblings only after it flags a real issue vp-git's
+  validator missed.
   Source: `package.json` `check:spec` + `skill-check.config.json` ·
-  Readiness: proof-of-concept · Effort: trivial
+  Readiness: proof-of-concept (graduation-gated) · Effort: trivial
 
 ## They Have / We Don't
 

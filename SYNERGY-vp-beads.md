@@ -15,12 +15,20 @@ Tracking cross-project synergy with [vp-beads](https://github.com/voxpelli/claud
 - **`validate-plugin.mjs` tool-reference audit** (2026-05-06) — Both
   plugins maintain a root-level `validate-plugin.mjs` that audits
   `mcp__*__*` tool patterns in skill/agent prose against declared
-  `allowed-tools`/`tools` frontmatter. vp-beads 435 lines (recent
-  additions: workflow N (Name) convention audit, post-Wave-5 polish) vs
-  vp-git 330 — 105-line gap, the largest validator drift across the
-  three plugins. Cross-references vp-beads's existing `SYNERGY-vp-knowledge.md`
-  entry and the proposed `@voxpelli/claude-plugin-tools` bundle.
-  Status: drifting · Last verified: 2026-05-06
+  `allowed-tools`/`tools` frontmatter. vp-beads ~525 lines vs vp-git ~333
+  (gap widened from the 435/330 logged 2026-05-06). The shared core (~200
+  lines — plugin.json/marketplace/hooks blocks, `validateMcpPrefixes`,
+  `auditToolReferences`, report tail) is real but **shrinking as a fraction**:
+  each plugin's extensions (vp-beads workflow/synergy/vendor audits; vp-git
+  instanceof-guard hardening) dominate and accelerate. Extraction into a shared
+  package is **refuted as premature** (validated 2026-05-21) — freezing a shared
+  API mid-divergence costs more than the duplication. Note: the per-plugin
+  `KNOWN_MCP_PREFIXES` allowlist (vp-git's `mcp__sem__`, vp-knowledge's
+  `mcp__socket-mcp__`/`mcp__homebrew__`) is **accept-difference, not drift** —
+  each plugin must allowlist only the MCP servers its own skills use, or the
+  audit loses its purpose.
+  Status: accept-difference (was drifting) · Revival trigger: shared core stable
+  2+ sprints AND a 3rd plugin needs a core-level change · Last verified: 2026-05-21
 
 - **`run-p check:*` parallel CI orchestration** (2026-05-06) — Both use
   `npm-run-all2`'s `run-p check:*` for parallel check execution.
@@ -44,27 +52,39 @@ Tracking cross-project synergy with [vp-beads](https://github.com/voxpelli/claud
   a root-level portability lint (warn-only) flagging `${CLAUDE_PLUGIN_ROOT}`
   and `../` references that won't resolve outside Claude Code, with
   `claude-only: true` opt-out. vp-beads uses `${CLAUDE_PLUGIN_ROOT}`
-  heavily in 4 hook scripts — direct beneficiary. Co-extraction candidate
-  alongside the `@voxpelli/claude-plugin-tools` bundle already tracked on
-  vp-beads's side.
-  Source: `check-portability.mjs` · Readiness: ready · Effort: trivial
+  heavily in 4 hook scripts — the one real potential beneficiary, but has not
+  adopted even a copied version in the weeks since logging. **Convergence path:
+  copy-on-demand, not an npm package** (validated 2026-05-21): a 106-line
+  self-contained file with no shared state — when vp-beads wants it, copy the
+  file (or git-subtree); publishing a dependency for a single consumer fails
+  platform-proximity.
+  Source: `check-portability.mjs` · Readiness: ready (copy-on-demand) · Effort: trivial
 
 - **`plugin-utils.mjs` shared utility module** (2026-05-06) — vp-git
-  extracted `ROOT`, `formatError`, `formatWarn`, `extractFrontmatter` into
-  a separate module consumed by both `validate-plugin.mjs` and
-  `check-portability.mjs`. vp-beads's 435-line validator has the same
-  helper-function patterns inline. Extraction reduces three independent
-  re-implementations to one across the vp-plugins marketplace.
-  Source: `plugin-utils.mjs` · Readiness: ready · Effort: trivial
+  extracted `ROOT`, `formatLocation`, `extractFrontmatter` (NOT
+  `formatError`/`formatWarn` — those were collapsed into `formatLocation`) into
+  a module consumed by `validate-plugin.mjs` and `check-portability.mjs`. The
+  shared surface is ~18 lines of platform-native boilerplate, and it exists
+  ONLY in vp-git — the siblings have no copy, so this is greenfield adoption,
+  not de-duplication. **Refuted as premature** (validated 2026-05-21): a
+  versioned 3-repo npm dependency to share ~18 lines violates
+  simplicity-over-correctness and the ASK-FIRST dependency gate.
+  Source: `plugin-utils.mjs` · Readiness: refuted (accept-difference) · Revival
+  trigger: a 2nd plugin needs the helpers AND the shared surface exceeds ~50
+  stable lines — even then prefer copy/subtree over a published dependency
 
 - **`skill-check` spec validator (pilot)** (2026-05-06) — vp-git runs
   `npx --yes skill-check check --no-security-scan` as `check:spec`, with
   `skill-check.config.json` suppressing two rules that conflict with
-  Claude Code conventions. vp-beads has 7 skills with substantial
-  frontmatter — would benefit from spec validation. Marked
-  proof-of-concept since vp-git is still piloting.
+  Claude Code conventions. After the 0.7.0 release cycle, 100/100 with zero
+  findings is **weak signal** — vp-git's own `validate-plugin.mjs` already
+  covers frontmatter shape and tool-prefix audits, so skill-check is largely
+  redundant for a small plugin; single-maintainer + `npx --yes` (unpinned) is a
+  supply-chain caution. **Graduation gate** (validated 2026-05-21): promote to
+  siblings only after skill-check flags one real issue vp-git's own validator
+  missed; otherwise reconsider dropping it next cycle.
   Source: `package.json` `check:spec` + `skill-check.config.json` ·
-  Readiness: proof-of-concept · Effort: trivial
+  Readiness: proof-of-concept (graduation-gated) · Effort: trivial
 
 ## They Have / We Don't
 

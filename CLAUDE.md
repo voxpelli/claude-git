@@ -98,8 +98,13 @@ Claude Code uses array; `frontmatter.unknown_fields` — Claude Code
 defines `user-invocable`, `paths`, `effort`, `skills`). **The
 suppression file is load-bearing**: removing or editing it produces
 false failures on every SKILL.md. **Pilot status** — this is an
-experiment for vp-git, not a recommendation. Reassess after a release
-cycle.
+experiment for vp-git, not a recommendation. Reassessed after the 0.7.0
+cycle (2026-05-21): 100/100 zero-findings is weak signal and largely
+redundant with `validate-plugin.mjs`'s own frontmatter/tool-prefix
+audits; single-maintainer + unpinned `npx --yes` is a supply-chain
+caution. **Graduation gate**: promote to the sibling plugins only after
+skill-check flags a real issue `validate-plugin.mjs` missed — otherwise
+reconsider dropping it.
 
 **Portability -- `check-portability.mjs`** (warn-only, vp-git specific):
 flags `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_SKILL_DIR}` references and
@@ -116,6 +121,25 @@ The rebase-validate skill works best with
 [weave](https://github.com/Ataraxy-Labs/weave) installed but degrades
 gracefully without them. See `skills/rebase-validate/references/silent-behaviors.md`
 for their silent exclusion thresholds.
+
+`rebase-validate` Step 2 prefers the **sem MCP** (`mcp__sem__sem_diff` /
+`mcp__sem__sem_impact`) over the CLI when present (three-tier MCP → CLI → git).
+sem is **pre-1.0** (~3-day release cadence; one prior tool rename
+`sem_extract_entities` → `sem_entities`, and `sem_hotspot` was removed), so the
+integration carries watch-triggers:
+
+- **After each `brew upgrade sem-cli`**: re-verify the 6-tool/param table and the
+  snake_case (`change_type`/`file`) output shape with a 2-call live check
+  (`mcp__sem__sem_diff` on any ref pair; flip base/target to confirm
+  added/deleted direction). The declared-vs-prose audit catches `allowed-tools`
+  drift but NOT prose-vs-reality drift — this is the human trigger on sem bumps.
+- **Field-name unification risk**: the MCP emits snake_case, the CLI camelCase —
+  the asymmetry is *structurally locked* today, so a 1.0 that unifies them would
+  **break** the summarizer's snake_case branch. Watch the 1.0 changelog; the exit
+  ramp is a one-line edit dropping the losing branch.
+- **Changelog watch keys on git tags, not releases**: sem ships tags without
+  GitHub Releases (v0.6.0 had none), so `gh release list` silently misses
+  versions — use `gh api .../tags` or the formula version.
 
 ## Design Principles
 

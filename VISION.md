@@ -62,8 +62,9 @@ does not, by itself, justify building yet): `mcp__sem__sem_diff` (original-targe
 vs HEAD) → `mcp__sem__sem_impact` to risk-rank the modified entities →
 `mcp__sem__sem_context` to hand each high-fan-in entity to a subagent as a
 token-budgeted pack → `mcp__sem__sem_blame` to attribute the conflict-resolution
-commits. Deferred: the skill carries the value today; revive when autonomous
-post-rebase validation is actually wanted.
+commits. Deferred — the markdown skill is cheap to change later, so YAGNI applies;
+see **Revival triggers** below (not "revive when the skill stops carrying value",
+which is unobservable).
 
 ### merge-auditor
 
@@ -74,6 +75,27 @@ Sketched sem-MCP call shape: `mcp__sem__sem_diff` (HEAD~1 vs HEAD) for the merge
 delta → `mcp__sem__sem_impact` `mode=dependents` to find stale callers of merged
 code → `mcp__sem__sem_blame` to detect a silent one-sided overwrite of a
 conflict. Deferred on the same basis as rebase-verifier.
+
+### Revival triggers (deferred agents + the PostToolUse auto-validate hook)
+
+These three agents/hooks are deferred, not abandoned. Build them when **any** of
+these observable conditions fires (not "when the skills stop carrying value" —
+an on-demand skill always carries value when invoked; that is the wrong variable
+to watch):
+
+- **Recurring manual re-invocation** — `/rebase-validate` is run by hand 3+ times
+  across distinct rebases within one sprint. That is direct evidence of the
+  "user remembers to ask" friction the auto-validate hook removes.
+- **A missed regression** — a post-rebase defect ships (lost entity, duplicate
+  test block, broken backup ref) that the pipeline *would* have flagged had it
+  run automatically. The failure mode is "forgot to run", not "ran and missed".
+- **A second consumer** — a sibling plugin or another person asks for hands-off
+  post-rebase / post-merge validation.
+
+The **PreToolUse warn-before-unsafe-rebase hook** has a different trigger: the
+first real-world recurrence of `--update-refs` silently moving a backup branch
+(the failure named in Design Constraints below). Until then, the skill prose
+covers it.
 
 ## Future Hooks
 
