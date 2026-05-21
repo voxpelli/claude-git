@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.7.0 (2026-05-21)
+
+### Added
+
+- **`rebase-validate` Step 2 prefers the sem MCP server** when available, with a
+  three-tier fallback (MCP → CLI → git). `mcp__sem__sem_diff` is a near drop-in
+  for the CLI; `mcp__sem__sem_impact` is documented for risk-ranking the
+  highest-fan-in changed entity in a large change set. Both are declared in
+  `allowed-tools`, and `validate-plugin.mjs` now recognizes the `mcp__sem__`
+  MCP prefix.
+- **`rebase-validate/references/silent-behaviors.md`** documents the MCP/CLI
+  field-name divergence (snake_case `change_type`/`file` vs camelCase
+  `changeType`/`filePath`) and the `graph`/`verify`/`stats` CLI-only gap
+  (`graph` ≈ `sem_impact` `deps`/`dependents`), version-dated to sem 0.6.0.
+- **VISION.md** gains sem-MCP tool-call sketches for the deferred
+  `rebase-verifier` / `merge-auditor` agents, plus portfolio framing (sem as one
+  replaceable structural-AST leg: grep → sem → repo-map → embeddings, with the
+  built-in LSP tool for type-level precision).
+
+### Changed
+
+- **Step 2 summarizer hardened against silent failure.** It normalizes both the
+  MCP (snake_case) and CLI (camelCase) field shapes, and fails *loud* rather than
+  reporting a false zero: a missing/malformed `changes[]` exits non-zero with a
+  "do NOT read as zero changes" message, and records with unrecognized fields
+  emit a schema-drift warning to stderr instead of silently bucketing as `None`.
+- **Three-tier degradation made explicit and safe.** An unavailable MCP tool
+  falls through without retry; an absent CLI emits a "Tier 2 did NOT run" signal;
+  `git diff --stat` (Tier 3) is flagged as *not* an entity-level check, to be
+  recorded as Layer 2 *unavailable* rather than *passed*. A zero/empty sem result
+  is documented as *inconclusive* for test files and files over the 32KB
+  tree-sitter cap (sem's silent blindness) — defer to Step 4 before declaring no
+  losses.
+- `.gitignore` ignores `.sem/` (sem's local `cache.db` artifact).
+
+### Fixed
+
+- **Corrected an `added`/`deleted` inversion in Step 2.** With `base_ref` =
+  old-branch and `target_ref` = new-branch, a backup-only (lost) entity surfaces
+  as `deleted`, not `added` — verified against live sem 0.6.0 (flipping the refs
+  swaps the labels). The prior "Focus on `added` entities" guidance and the
+  Classifying Findings table would have directed attention *away* from real
+  losses; both now name `deleted` and state the ref-direction dependency.
+
 ## 0.6.0 (2026-05-19)
 
 ### Added
