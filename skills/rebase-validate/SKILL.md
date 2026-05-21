@@ -121,53 +121,65 @@ git range-diff -s ... | grep -c '<'   # dropped
 git range-diff -s ... | grep -c '>'   # added
 ```
 
-## Step 2: `sem diff` (Entity-Level)
+## Step 2: Entity-Level Diff (sem MCP or CLI)
 
 Compares named code entities between branches. See
 `references/silent-behaviors.md` for limitations (incl. the MCP/CLI field-name
-difference noted below). Prefer the most capable backend available, in this order:
+difference). Prefer the most capable backend available, in the order below. On a
+large diverged branch, scope to the suspect files (e.g. `file_path` on the MCP
+tool, or a `-- <path>` pathspec on the CLI) — a whole-branch diff is the
+900-entity noise trap.
 
-**Tier 1 — sem MCP (preferred when available).** Call `mcp__sem__sem_diff`
-directly with `base_ref` = old-branch and `target_ref` = new-branch. Pass
-`file_path` to scope to a single file rather than diffing a whole diverged branch
-(the 900-entity noise trap — see `references/silent-behaviors.md`). It returns
-JSON shaped:
+**Tier 1 — sem MCP (preferred when available).** Call `mcp__sem__sem_diff` with
+`base_ref` = old-branch and `target_ref` = new-branch (optional `file_path` to
+scope). **If the tool is not present in this session or the call errors, do not
+retry — fall through to Tier 2.** It returns JSON shaped:
 ```json
 { "changes": [ { "change_type": "added|modified|deleted|renamed",
                  "entity_name": "...", "entity_type": "...", "file": "..." } ],
-  "total_changes": 17 }
+  "total_changes": N }
 ```
 For risk-ranking a large change set, `mcp__sem__sem_impact` (`file_path` +
 `entity_name`, `mode=all`) surfaces the highest-fan-in changed entity to direct
 attention first (see the Agent Delegation Pattern below).
 
-**Tier 2 — sem CLI (fallback).**
+**Tier 2 — sem CLI (fallback).** Emit an explicit signal when sem is absent so a
+silent no-op is never mistaken for "ran clean":
 ```bash
-command -v sem >/dev/null 2>&1 && sem diff --format json old-branch..new-branch
-# Alternative syntax if dotdot doesn't work:
-# sem diff --from old-branch --to new-branch --format json
+if command -v sem >/dev/null 2>&1; then
+  sem diff --format json old-branch..new-branch
+  # Alternative syntax if dotdot doesn't work:
+  # sem diff --from old-branch --to new-branch --format json
+else
+  echo "sem CLI not installed — Tier 2 did NOT run; fall through to Tier 3" >&2
+fi
 ```
-Note: the CLI emits **camelCase** (`changeType`, `filePath`); the MCP emits
-**snake_case** (`change_type`, `file`). The summarizer below handles both.
+As of sem 0.6.0: the CLI emits **camelCase** (`changeType`, `filePath`); the MCP
+emits **snake_case** (`change_type`, `file`). The summarizer below handles both.
 
-**Tier 3 — git (degraded).** If neither MCP nor CLI is available, fall back to a
-commit-level summary and proceed to Step 3:
+**Tier 3 — git (NOT an entity-level check).** If neither MCP nor CLI is
+available, `git diff --stat` gives a file/line summary — but it **cannot** see a
+function dropped from an otherwise-present file. Record Layer 2 as *unavailable*
+(not *passed*) in your final summary and lean harder on Steps 4–5:
 ```bash
 git diff --stat old-branch new-branch
 ```
 
-Summarize by change type and file. The script reads JSON on stdin and accepts
-**either** shape — CLI camelCase or MCP snake_case:
+Summarize by change type and file. On the MCP path you already hold the JSON —
+summarize it directly, or save it to a file and run the script with
+`python3 -c "…" < sem.json`. On the CLI path, pipe straight in (shown). The
+script accepts **either** field shape:
 ```bash
-# CLI path: pipe straight in (shown). MCP path: save the sem_diff tool result to
-# a file and feed it instead — replace the pipe with: python3 -c "…" < sem.json
 sem diff --format json old-branch..new-branch | python3 -c "
 import json, sys, collections
 data = json.load(sys.stdin)
+changes = data.get('changes')
+if changes is None:
+    sys.exit('no \\'changes\\' key — Step 2 produced no entity diff; do NOT read as zero changes')
 ct = lambda c: c.get('change_type') or c.get('changeType')
 fp = lambda c: c.get('file') or c.get('filePath')
-by_type = collections.Counter(ct(c) for c in data['changes'])
-by_file = collections.Counter(fp(c) for c in data['changes'])
+by_type = collections.Counter(ct(c) for c in changes)
+by_file = collections.Counter(fp(c) for c in changes)
 for t, n in by_type.most_common(): print(f'  {t}: {n}')
 print()
 for f, n in by_file.most_common(15): print(f'  {n:3d} {f}')
@@ -176,6 +188,12 @@ for f, n in by_file.most_common(15): print(f'  {n:3d} {f}')
 
 Focus on `added` entities (backup has, rebased doesn't) — these are potential
 losses. Filter out intentionally deleted files before investigating.
+
+**A zero/empty result does not clear test files or large files.** sem silently
+yields no entities for `describe()/it()/test()` blocks (call expressions) and for
+files over the 32KB tree-sitter cap (see `references/silent-behaviors.md`). When
+the change touches test files or files >30KB, treat a sem zero as *inconclusive*
+and defer to Step 4 (jscpd + grep) before declaring no losses.
 
 ## Step 3: `weave preview` (Merge Readiness)
 

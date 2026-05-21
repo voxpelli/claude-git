@@ -31,7 +31,9 @@ limit, split it into focused modules.
 
 ## sem MCP vs CLI: field names and the CLI-only gap
 
-sem exposes two surfaces with subtly different output, easy to mix up:
+sem exposes two surfaces with subtly different output, easy to mix up. **As of
+sem 0.6.0 (verified 2026-05)** — sem is pre-1.0, so re-check after a `brew
+upgrade`; the `filePath`/`file` asymmetry in particular may get unified upstream:
 
 - **Field naming.** The MCP tools (`mcp__sem__sem_diff`) emit **snake_case**
   (`change_type`, `entity_name`, `entity_type`, `file`). The CLI `--format json`
