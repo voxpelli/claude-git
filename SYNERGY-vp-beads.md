@@ -39,10 +39,10 @@ Tracking cross-project synergy with [vp-beads](https://github.com/voxpelli/claud
 
 ## Divergences
 
-- **Hooks/agents/skills scope** (2026-05-06) — vp-beads: 4 hooks, 1 agent,
-  7 skills (sprint orchestration platform). vp-git: 0 hooks, 0 agents, 1
-  skill (focused git-safety plugin). Mirrors the parallel divergence with
-  vp-knowledge.
+- **Hooks/agents/skills scope** (2026-05-27) — vp-beads: 4 hooks, 1 agent,
+  7 skills (sprint orchestration platform). vp-git: 0 hooks, 0 agents, 3
+  skills (`rebase-validate`, `stack-cascade`, `tag-audit` — focused
+  git-safety plugin). Mirrors the parallel divergence with vp-knowledge.
   Convergence path: accept-difference · Reason: different plugin domains
   justify different scope.
 
@@ -72,6 +72,20 @@ Tracking cross-project synergy with [vp-beads](https://github.com/voxpelli/claud
   Source: `plugin-utils.mjs` · Readiness: refuted (accept-difference) · Revival
   trigger: a 2nd plugin needs the helpers AND the shared surface exceeds ~50
   stable lines — even then prefer copy/subtree over a published dependency
+
+- **`tag-audit` SHA-grouped safety-tag triage** (2026-05-27) — vp-git's
+  new `/tag-audit` skill audits accumulated safety tags by sorting on SHA
+  (not name) to expose duplicates, cross-references against current branch
+  refs, applies a per-tag decision tree, and gates deletion behind a
+  KEEP/DROP proposal. Defaults conservatively to `safety/*`; supports
+  widening to `pre-*`, `post-*`, `backup-*`, `stack-*` as opt-in. Not
+  coupled to stack-cascade's namespace — usable as aftercare for any
+  tag-leaving git operation. vp-beads has no tag-creation workflow today, but if a
+  future sprint-orchestration skill creates per-sprint anchors, this is
+  ready to consume. **Convergence path: copy-on-demand** — the skill is
+  self-contained (one SKILL.md + one references sidecar, no shared
+  utilities). Source: `skills/tag-audit/` · Readiness: ready
+  (copy-on-demand) · Effort: trivial
 
 - **`skill-check` spec validator (pilot)** (2026-05-06) — vp-git runs
   `npx --yes skill-check check --no-security-scan` as `check:spec`, with

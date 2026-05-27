@@ -1,5 +1,95 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **New `/tag-audit` skill** for SHA-grouped triage of accumulated safety
+  tags. Sort-by-SHA enumeration surfaces duplicates that name-grouped output
+  hides; cross-referencing against current branch refs identifies tags the
+  branch ref already anchors; a per-tag decision tree (duplicate /
+  branch-ref / intermediate-waypoint) drives a KEEP/DROP proposal before any
+  deletion. Two-pass verify-then-mutate local delete + opt-in atomic remote
+  cleanup. Pairs with `/stack-cascade` as post-success aftercare. Defaults
+  conservatively to the `safety/*` namespace; widening to `pre-*`, `post-*`,
+  `backup-*`, `stack-*` is explicit opt-in so release tags
+  (`pre-release-1.0`) and ops backups (`backup-2024-05`) don't get caught
+  in the default audit.
+- **`skills/tag-audit/references/shell-portability.md`** documents the
+  bash-vs-zsh word-splitting footgun for bulk-ref scripts (4 mitigations in
+  preference order: quoted array iteration, `xargs`, zsh `${(z)var}`,
+  `setopt SH_WORD_SPLIT`). Generally applicable to any loop iterating a
+  space-delimited string of ref names, not just tag deletion.
+
+### Changed
+
+- **`stack-cascade` tag namespace renamed to `safety/<op-id>/before/<branch>`**
+  (was `stack-${PURPOSE}-start/<branch>`). Variable rename `PURPOSE → OP_ID`
+  ripples through Step 2, Step 7, and Rollback. The third segment is fixed
+  at `before/` in every call site today; the slot exists so a future
+  `after/` (symmetric range-diff) or `during/` (mid-rebase waypoint) could
+  be added without renaming the layout. Sort-by-name groups by operation;
+  sort-by-SHA still surfaces duplicates. Legacy `stack-*-start/*` tags from
+  prior cascades remain auditable by widening `/tag-audit`'s `PATTERNS` to
+  include `'stack-*'`.
+- **Step 2 collision-check error message** rewritten as an in-band recipe
+  pointer: names `/tag-audit` and embeds a literal
+  `git tag -l 'safety/<op>/*'` preview command. The blocking error becomes
+  self-contained — no scrolling SKILL.md required.
+- **`stack-cascade` gains a `## Cleanup` pointer section** between
+  `## Rollback` and `## Common Failure Modes`, with a `:?`-guarded preview
+  command so days-later cleanup in a fresh shell doesn't silently expand to
+  `safety//*`.
+- **`CLAUDE.md` documents the operation-scoped tag namespace convention**
+  honestly (only `before/` is currently used; `<phase>` slot reserved for
+  future extension). Skills section bumped 2 → 3. Composition story softened
+  from "trilogy" to "binary (`cascade ↔ validate`) + utility (`tag-audit`)"
+  to match the actual coupling — `tag-audit` pairs with cascade's namespace
+  as aftercare but operates independently and is usable for any safety-tag
+  accumulation.
+
+### Fixed
+
+- **`stack-cascade` Step 7 lease pinning peels through annotated tags**
+  (`git rev-parse "$tag^{commit}"` instead of bare `git rev-parse "$tag"`).
+  Without the peel, an annotated safety tag returns the tag-object SHA,
+  never matches the remote-tracking branch's commit SHA, and rejects every
+  `--force-with-lease`. The Rollback section already used the correct form;
+  Step 7 now matches. Long-standing silent-failure surface — the rename was
+  the right moment to fix.
+- **`stack-cascade` Step 2 gains `:?` + literal-placeholder guards** for
+  `OP_ID` (parity with Step 7 and Rollback). Catches `OP_ID=""` (accidentally
+  exported empty) and unfilled `OP_ID="<short-name>"` placeholder before they
+  produce `safety//before/<branch>` namespaces that look valid but fragment
+  the audit.
+- **`stack-cascade` Step 2 base retag refuses to overwrite** when the
+  provided `PRE_COMMIT_SHA` resolves to the current `<base-branch>` tip —
+  the most likely user typo, which would silently make rollback a no-op.
+  Long-standing silent-failure surface; fixed alongside the rename.
+- **`tag-audit` Step 1 + Step 2 capture rev-parse SHA to a variable**
+  before `printf`. Bare `$(git rev-parse --short "$t")` inside the `printf`
+  argument list does not trigger `set -e` on substitution failure (the
+  outer `printf` succeeds with empty string); the audit would silently emit
+  blank-SHA lines for corrupt refs, packed-refs races, or tags that vanish
+  between enumeration and lookup. Capture-then-check restores the
+  fail-loud contract.
+- **`tag-audit` Step 1 + Step 2 use `^{commit}` peel** for the same
+  annotated-tag handling fix as `stack-cascade` Step 7 — without it, two
+  annotated tags pointing at the same commit would have different
+  tag-object SHAs and never cluster as duplicates under sort-by-SHA.
+- **`tag-audit` Step 6 guards against empty `TAGS_TO_DELETE`** before
+  `git push --atomic origin "${refspecs[@]}"`. Without the guard, an empty
+  refspec list falls back to `push.default` and pushes the current branch
+  — exactly the opposite of "delete zero remote tags".
+
+### Internal
+
+- `SYNERGY-vp-beads.md` and `SYNERGY-vp-knowledge.md` updated: skill counts
+  corrected (vp-beads was stale at "1 skill", vp-knowledge at "2"; both now
+  reflect "3"). `tag-audit` flagged as `copy-on-demand` extraction candidate
+  in both — it's a generic git-hygiene primitive that pairs with any
+  tag-creation workflow.
+
 ## 0.7.0 (2026-05-21)
 
 ### Added

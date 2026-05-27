@@ -25,6 +25,9 @@ skills/
   stack-cascade/SKILL.md                 # Safe propagation of a base-branch fix through a PR stack
     references/
       silent-behaviors.md                 # rerere learn-vs-replay + --empty=drop vs --reapply-cherry-picks
+  tag-audit/SKILL.md                     # SHA-grouped triage of accumulated safety tags
+    references/
+      shell-portability.md                # bash-vs-zsh word-splitting footgun for bulk-ref scripts
 plugin-utils.mjs                         # Shared helpers (ROOT, formatError/Warn, extractFrontmatter)
 validate-plugin.mjs                      # Layer 1: structural validator (plugin.json + frontmatter)
 check-portability.mjs                    # vp-git-specific: skills.sh portability warnings
@@ -33,7 +36,7 @@ skill-check.config.json                  # thedaviddias/skill-check config (rule
 
 ## Components
 
-### Skills (2)
+### Skills (3)
 
 - **rebase-validate** -- Five-layer pipeline for verifying rebase correctness:
   ref verification, range-diff, sem diff, weave preview, duplicate detection,
@@ -41,18 +44,45 @@ skill-check.config.json                  # thedaviddias/skill-check config (rule
   User-invocable as `/rebase-validate`.
 - **stack-cascade** -- Mechanical companion to rebase-validate. Codifies the
   "land a fix on a base branch in a stacked-PR chain, propagate through all
-  descendants" workflow: safety tagging, `--update-refs --empty=drop` from
-  the tip, conflict-resolution heuristics, dep-drift recovery,
-  `--force-with-lease` push, rollback recipe. Generic across ecosystems. The
-  two skills compose: stack-cascade *executes*, rebase-validate *verifies*.
+  descendants" workflow: safety tagging under the
+  `safety/<op-id>/before/<branch>` convention, `--update-refs --empty=drop`
+  from the tip, conflict-resolution heuristics, dep-drift recovery,
+  `--force-with-lease` push, rollback recipe. Generic across ecosystems.
   User-invocable as `/stack-cascade`.
+- **tag-audit** -- SHA-grouped triage of accumulated safety tags with a
+  per-tag decision tree (duplicate / branch-ref / intermediate-waypoint),
+  KEEP/DROP proposal before deletion, and a portable two-pass
+  verify-then-mutate delete. Defaults narrowly to the `safety/*` namespace;
+  supports broader patterns (`pre-*`, `post-*`, `backup-*`, `stack-*`) as
+  opt-in. Usable as post-success aftercare for `/stack-cascade` or any
+  tag-leaving operation. User-invocable as `/tag-audit`.
 
-The execute/verify pairing is the conceptual spine: never collapse a step
-from one skill into the other. `references/silent-behaviors.md` files hold
-git silent-behavior knowledge that's true regardless of which skill runs
-(tool thresholds, rerere learn-vs-replay, `--empty=drop` vs
-`--reapply-cherry-picks`). Edit those when adding new gotchas; keep main
-SKILL.md prose focused on the workflow.
+`stack-cascade` and `rebase-validate` compose tightly along the cascade
+flow: cascade *executes*, validate *verifies* meaning preservation. Never
+collapse a step from one into the other. `tag-audit` is a separate
+utility that *pairs* with the cascade's tag namespace as post-success
+aftercare, but operates independently — its rollback-window-closed
+precondition decouples it from the cascade session, and it's useful for
+any safety-tag accumulation, not just cascades.
+`references/silent-behaviors.md` files (stack-cascade, rebase-validate)
+hold git silent-behavior knowledge that's true regardless of which skill
+runs (tool thresholds, rerere learn-vs-replay, `--empty=drop` vs
+`--reapply-cherry-picks`); `tag-audit/references/shell-portability.md`
+holds the bash-vs-zsh word-splitting footgun for bulk-ref scripts. Edit
+those when adding new gotchas; keep main SKILL.md prose focused on the
+workflow.
+
+**Operation-scoped tag namespace.** Safety tags currently follow
+`safety/<op-id>/before/<branch>` — operation-scoped, single-phase. The
+third segment is fixed at `before/` in every call site today; the slot
+exists so a future `after/` (post-cascade state for symmetric range-diff)
+or `during/` (mid-rebase waypoint) could be added without renaming the
+existing layout. Sort-by-name groups by operation; sort-by-SHA still
+surfaces duplicates. The audit primitive `tag-audit` relies on this.
+New operations should adopt the convention; legacy `stack-*-start/*` tags
+from earlier cascades are auditable by widening `tag-audit`'s `PATTERNS`
+to include `'stack-*'` (it's not in the default set — the default keeps
+the cleanup scope tight).
 
 ## Development
 

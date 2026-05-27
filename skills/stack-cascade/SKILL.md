@@ -59,40 +59,51 @@ branch ref that points into the replayed range, including branches you
 created as "backups" — they'll follow the rebase and become useless as
 snapshots. Tags are immune.
 
-One tag per branch, all at their CURRENT tips. Use a purpose-named namespace
-so multiple cascades in the same session don't collide. `set -euo pipefail`
-in the subshell catches three classes of silent failure: a typo'd branch
-name (`git tag` errors), a forgotten `PURPOSE` (`-u` aborts on unset), and
-any other command failure mid-loop (`-e`):
+One tag per branch, all at their CURRENT tips. Tags are namespaced as
+`safety/<op-id>/before/<branch>` so each operation's anchors cluster under
+their own prefix — sort-by-name groups by operation, sort-by-SHA still
+surfaces duplicates. `set -euo pipefail` in the subshell catches three
+classes of silent failure: a typo'd branch name (`git tag` errors), a
+forgotten `OP_ID` (`-u` aborts on unset), and any other command failure
+mid-loop (`-e`):
 
 ```bash
-PURPOSE="<short-name>"   # e.g. "beta", "auth-fix", "mock-fields"
+OP_ID="<short-name>"   # e.g. "cascade-2026-05-27", "auth-fix", "mock-fields"
 (
   set -euo pipefail
+  # Catch empty / unfilled-placeholder OP_ID. `set -u` would catch *unset*,
+  # but OP_ID="" (accidentally exported empty) or OP_ID="<short-name>" (literal
+  # placeholder, never substituted) would otherwise produce safety//before/* —
+  # a valid-looking but wrong namespace.
+  : "${OP_ID:?OP_ID is empty — fill in the placeholder above}"
+  [[ "$OP_ID" != "<short-name>" ]] \
+    || { echo "OP_ID still the literal '<short-name>' placeholder — substitute a real name" >&2; exit 1; }
   # Refuse to proceed if any tag in this namespace already exists — overwriting
   # them with `git tag -f` below would silently destroy a previous cascade's
   # rollback anchors. Capturing to a variable lets `set -e` abort if
   # `git tag -l` itself fails (corrupt refs, packed-refs lock) — an `if`
   # pipeline would silently treat that failure as "no existing tags".
-  EXISTING_TAGS=$(git tag -l "stack-${PURPOSE}-start/*")
+  EXISTING_TAGS=$(git tag -l "safety/${OP_ID}/before/*")
   if [[ -n "$EXISTING_TAGS" ]]; then
-    echo "PURPOSE '$PURPOSE' already has tags; pick a different name or clean them up first:" >&2
+    echo "OP_ID '$OP_ID' already has safety tags. Either pick a different" >&2
+    echo "OP_ID, or prune the existing tags with /tag-audit before retrying:" >&2
+    echo "" >&2
+    echo "  git tag -l 'safety/$OP_ID/*'   # preview what would be pruned" >&2
+    echo "  # then run /tag-audit and accept the DROP proposal for this OP_ID" >&2
+    echo "" >&2
+    echo "Existing tags blocking this OP_ID:" >&2
     echo "$EXISTING_TAGS" >&2
     exit 1
   fi
   for b in <ordered list of branch names>; do   # e.g. pr5 pr6 pr7 pr8 ...
-    git tag "stack-${PURPOSE}-start/$b" "$b"
+    git tag "safety/${OP_ID}/before/$b" "$b"
   done
 )
 ```
 
 **Then retag the base branch to its PRE-commit SHA**, so rollback restores
 the state *before* your fix landed. Without this retag, the tag points at
-your new commit and rollback is a no-op:
-
-```bash
-git tag -f "stack-${PURPOSE}-start/<base-branch>" <pre-commit-sha>
-```
+your new commit and rollback is a no-op.
 
 Compute `<pre-commit-sha>` carefully:
 
@@ -102,10 +113,31 @@ Compute `<pre-commit-sha>` carefully:
   `git log --oneline <base-branch> ^origin/<base-branch>` to enumerate your
   fix commits, then `git rev-parse <first-fix-commit>^`.
 
-Easy to get wrong. Always verify:
+Easy to get wrong. The retag block below refuses to overwrite if the
+provided SHA equals the current base tip (the most likely typo: pasting
+the current HEAD by mistake makes rollback a silent no-op):
 
 ```bash
-git rev-parse --short "stack-${PURPOSE}-start/<base-branch>"
+PRE_COMMIT_SHA="<paste-sha-here>"
+(
+  set -euo pipefail
+  : "${OP_ID:?OP_ID must be set — same value as the per-branch loop above}"
+  [[ -n "$PRE_COMMIT_SHA" && "$PRE_COMMIT_SHA" != "<paste-sha-here>" ]] \
+    || { echo "PRE_COMMIT_SHA empty or still placeholder — fill in above" >&2; exit 1; }
+  resolved=$(git rev-parse --verify "${PRE_COMMIT_SHA}^{commit}") \
+    || { echo "PRE_COMMIT_SHA '$PRE_COMMIT_SHA' does not resolve to a commit" >&2; exit 1; }
+  current_tip=$(git rev-parse --verify "<base-branch>^{commit}")
+  [[ "$resolved" != "$current_tip" ]] \
+    || { echo "PRE_COMMIT_SHA equals current <base-branch> tip — that's the POST-commit state. Rollback would be a no-op. Refusing retag." >&2; exit 1; }
+  git tag -f "safety/${OP_ID}/before/<base-branch>" "$resolved"
+  echo "Retagged base to $(git rev-parse --short "$resolved") (was $(git rev-parse --short "$current_tip"))" >&2
+)
+```
+
+Then sanity-check the final tag:
+
+```bash
+git rev-parse --short "safety/${OP_ID}/before/<base-branch>"
 # expect: the SHA BEFORE your fix
 ```
 
@@ -266,23 +298,26 @@ Push all branches in a single transaction. Two safety flags are mandatory:
 For a long stack, generate the lease flags programmatically. Build a
 `branches` array alongside `leases` so the lease list and the push list
 can never drift out of sync (a mismatch would silently leave a branch
-unpinned or unpushed). `set -euo pipefail` + the `PURPOSE` precondition +
+unpinned or unpushed). `set -euo pipefail` + the `OP_ID` precondition +
 the tag-existence check are all load-bearing — without them, an unset
-`PURPOSE` or a missing safety tag silently produces an empty `$sha`,
+`OP_ID` or a missing safety tag silently produces an empty `$sha`,
 which makes `--force-with-lease="$b:"` re-anchor to the remote ref
 (exactly the silent-overwrite footgun Step 7 is meant to prevent):
 
 ```bash
 (
   set -euo pipefail
-  : "${PURPOSE:?PURPOSE must be set — same value used in Step 2}"
+  : "${OP_ID:?OP_ID must be set — same value used in Step 2}"
   leases=()
   branches=()
   for b in <ordered list of branch names>; do
-    tag="stack-${PURPOSE}-start/$b"
+    tag="safety/${OP_ID}/before/$b"
     git rev-parse --verify "$tag^{commit}" >/dev/null \
       || { echo "Missing safety tag '$tag' — refusing to push" >&2; exit 1; }
-    sha=$(git rev-parse "$tag")
+    # ^{commit} peel matters for annotated tags — bare rev-parse returns the
+    # tag-object SHA, which would never match the remote-tracking branch's
+    # commit SHA and cause every lease to fail.
+    sha=$(git rev-parse "$tag^{commit}")
     leases+=(--force-with-lease="$b:$sha")
     branches+=("$b")
   done
@@ -303,7 +338,7 @@ started, validation failed mysteriously, push got rejected):
 ```bash
 (
   set -euo pipefail
-  : "${PURPOSE:?PURPOSE must be set — same value used in Step 2}"
+  : "${OP_ID:?OP_ID must be set — same value used in Step 2}"
   # Ensure clean state: dirty index + git update-ref on the currently
   # checked-out branch leaves the working tree out of sync with HEAD.
   [ -z "$(git status --porcelain)" ] || { echo "dirty worktree — commit/stash first" >&2; exit 1; }
@@ -317,7 +352,7 @@ started, validation failed mysteriously, push got rejected):
   # BEFORE mutating any ref. A mid-loop failure would leave some branches
   # restored and others not; partial rollback looks like success but isn't.
   for b in <ordered list of branch names>; do
-    tag="stack-${PURPOSE}-start/$b"
+    tag="safety/${OP_ID}/before/$b"
     git rev-parse --verify "$tag^{commit}" >/dev/null \
       || { echo "Missing safety tag '$tag' — rollback aborted (no refs changed)" >&2; exit 1; }
     git rev-parse --verify "refs/heads/$b" >/dev/null \
@@ -326,7 +361,7 @@ started, validation failed mysteriously, push got rejected):
 
   # Mutation pass — all preconditions met, restore every branch.
   for b in <ordered list of branch names>; do
-    git update-ref "refs/heads/$b" "stack-${PURPOSE}-start/$b"
+    git update-ref "refs/heads/$b" "safety/${OP_ID}/before/$b"
   done
 )
 ```
@@ -339,6 +374,30 @@ ONLY if you completed Step 2's retag of the base. If the base tag still
 points at your fix commit, this loop is a no-op for the base.
 
 Then re-investigate without time pressure.
+
+## Cleanup
+
+Safety tags persist as rollback anchors after Step 7's push completes — they
+don't expire and don't actively harm anything, but they pile up and Step 2
+of the next cascade will refuse to proceed if you reuse the same `OP_ID`.
+
+Once the rollback window has closed (PRs merged or stable, CI green, no
+surprises from teammates), prune the tags with `/tag-audit`. This is
+often days or weeks later in a fresh shell, so re-set `OP_ID` from the
+original cascade — the `:?` guard catches an empty/unset value:
+
+```bash
+OP_ID="<paste-original-op-id>"   # same value used in the original cascade's Step 2
+: "${OP_ID:?OP_ID must be set — without it the preview matches nothing}"
+git tag -l "safety/${OP_ID}/*"   # preview this OP_ID's tags
+# then run /tag-audit and accept the DROP proposal for this namespace
+```
+
+`/tag-audit` defaults to the canonical `safety/*` namespace only — narrow
+by design, since `pre-*` / `backup-*` / `stack-*` patterns can match
+release or ad-hoc tags. Widen its `PATTERNS` explicitly to also clean up
+legacy `stack-*-start/*` tags from cascades that pre-date this naming
+convention, or any other safety conventions you use.
 
 ## Common Failure Modes
 

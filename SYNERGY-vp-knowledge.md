@@ -28,11 +28,11 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
 
 ## Divergences
 
-- **Hooks/agents/skills scope** (2026-05-04) — vp-claude has 14 skills, 4
-  agents, 5 hooks. vp-git has 2 skills (`rebase-validate`, `stack-cascade`),
-  0 agents, 0 hooks. Domain choice — vp-git is a focused git-safety-skill
-  plugin with no runtime intervention surface; vp-claude is a multi-skill
-  BM platform.
+- **Hooks/agents/skills scope** (2026-05-27) — vp-claude has 14 skills, 4
+  agents, 5 hooks. vp-git has 3 skills (`rebase-validate`, `stack-cascade`,
+  `tag-audit`), 0 agents, 0 hooks. Domain choice — vp-git is a focused
+  git-safety-skill plugin with no runtime intervention surface; vp-claude
+  is a multi-skill BM platform.
   Convergence path: accept-difference · Reason: different plugin domains
   justify different scope.
 
@@ -57,6 +57,20 @@ Tracking cross-project synergy with [vp-knowledge](https://github.com/voxpelli/v
   Source: `plugin-utils.mjs` · Readiness: refuted (accept-difference) · Revival
   trigger: a 2nd plugin needs the helpers AND shared surface exceeds ~50 stable
   lines — even then prefer copy/subtree
+
+- **`tag-audit` SHA-grouped safety-tag triage** (2026-05-27) — vp-git's
+  new `/tag-audit` skill audits accumulated safety tags by sorting on SHA
+  (not name) to expose duplicates, cross-references against current branch
+  refs, applies a per-tag decision tree, and gates deletion behind a
+  KEEP/DROP proposal. Defaults conservatively to `safety/*`; supports
+  widening to `pre-*`, `post-*`, `backup-*`, `stack-*` as opt-in. Not
+  coupled to stack-cascade's namespace — usable as aftercare for any
+  tag-leaving git operation. vp-knowledge has no tag-creation workflow today, so
+  consumer demand is hypothetical; flagged as a portable git-hygiene
+  primitive should the pattern surface elsewhere. **Convergence path:
+  copy-on-demand** — self-contained (one SKILL.md + one references
+  sidecar). Source: `skills/tag-audit/` · Readiness: ready (copy-on-demand)
+  · Effort: trivial
 
 - **`skill-check` spec validator (pilot)** (2026-05-06) — vp-git runs
   `npx --yes skill-check check --no-security-scan` as `check:spec`, with
